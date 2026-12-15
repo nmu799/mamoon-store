@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <title>منتج — لوحة التحكم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-header-inner">
+      <a href="/admin/index.html" class="admin-brand">لوحة التحكم</a>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a href="/" target="_blank" class="btn btn-sm btn-outline">عرض المتجر</a>
+        <button id="logout-btn" class="btn btn-sm btn-danger">خروج</button>
+      </div>
+    </div>
+  </header>
+  <nav class="admin-nav">
+    <div class="admin-nav-inner">
+      <a href="/admin/index.html" class="admin-nav-link">الرئيسية</a>
+      <a href="/admin/products.html" class="admin-nav-link active">المنتجات</a>
+      <a href="/admin/categories.html" class="admin-nav-link">الفئات</a>
+      <a href="/admin/offer.html" class="admin-nav-link">العروض</a>
+      <a href="/admin/settings.html" class="admin-nav-link">الإعدادات</a>
+    </div>
+  </nav>
+  <main class="admin-main">
+    <div class="admin-page-title">
+      <h1 id="form-title">منتج جديد</h1>
+      <a href="/admin/products.html" class="btn btn-sm btn-outline">رجوع</a>
+    </div>
+    <div id="form-error" class="alert alert-error" hidden></div>
+    <div id="form-success" class="alert alert-success" hidden></div>
+
+    <form id="product-form" class="card">
+      <div class="form-group">
+        <label for="name">اسم المنتج *</label>
+        <input type="text" id="name" name="name" required maxlength="200" />
+      </div>
+
+      <div class="form-group">
+        <label for="description">التفاصيل</label>
+        <textarea id="description" name="description" maxlength="1000" rows="5"></textarea>
+        <div class="hint"><span id="desc-count">0</span> / 1000 حرف</div>
+      </div>
+
+      <div class="form-row">
+        <div class="form-group">
+          <label for="price">السعر (د.ع) *</label>
+          <input type="number" id="price" name="price" required min="0" step="1000" />
+        </div>
+        <div class="form-group">
+          <label for="old_price">السعر السابق (اختياري)</label>
+          <input type="number" id="old_price" name="old_price" min="0" step="1000" />
+          <div class="hint">اتركه فارغاً إذا لا يوجد تخفيض</div>
+        </div>
+      </div>
+
+      <div class="form-group">
+        <label for="category_id">الفئة</label>
+        <select id="category_id" name="category_id">
+          <option value="">بدون فئة</option>
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label class="checkbox-label">
+          <input type="checkbox" id="warranty" name="warranty" />
+          يوجد ضمان
+        </label>
+        <label class="checkbox-label">
+          <input type="checkbox" id="is_published" name="is_published" checked />
+          منشور (يظهر للزوار)
+        </label>
+      </div>
+
+      <div class="form-group">
+        <label>الصور (حتى 7 صور)</label>
+        <div class="image-uploader">
+          <div id="images-preview" class="image-preview-grid"></div>
+          <label class="image-input-label" for="image-input">
+            + إضافة صور
+            <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp" multiple />
+          </label>
+          <div class="hint">
+            الحد الأقصى 7 صور — الحجم الأقصى 5MB للصورة
+          </div>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:10px; flex-wrap:wrap;">
+        <button type="submit" class="btn btn-primary" id="submit-btn">حفظ</button>
+        <a href="/admin/products.html" class="btn btn-outline">إلغاء</a>
+      </div>
+    </form>
+  </main>
+  <script type="module" src="/js/admin/product-form.js"></script>
+</body>
+</html>
