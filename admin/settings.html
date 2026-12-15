@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <link rel="icon" type="image/x-icon" href="/favicon.ico" />
+  <title>الإعدادات — لوحة التحكم</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/admin.css" />
+</head>
+<body>
+  <header class="admin-header">
+    <div class="admin-header-inner">
+      <a href="/admin/index.html" class="admin-brand">لوحة التحكم</a>
+      <div style="display:flex; gap:8px; align-items:center;">
+        <a href="/" target="_blank" class="btn btn-sm btn-outline">عرض المتجر</a>
+        <button id="logout-btn" class="btn btn-sm btn-danger">خروج</button>
+      </div>
+    </div>
+  </header>
+  <nav class="admin-nav">
+    <div class="admin-nav-inner">
+      <a href="/admin/index.html" class="admin-nav-link">الرئيسية</a>
+      <a href="/admin/products.html" class="admin-nav-link">المنتجات</a>
+      <a href="/admin/categories.html" class="admin-nav-link">الفئات</a>
+      <a href="/admin/offer.html" class="admin-nav-link">العروض</a>
+      <a href="/admin/settings.html" class="admin-nav-link active">الإعدادات</a>
+    </div>
+  </nav>
+  <main class="admin-main">
+    <div class="admin-page-title">
+      <h1>إعدادات المتجر</h1>
+    </div>
+    <div id="error-box" class="alert alert-error" hidden></div>
+    <div id="success-box" class="alert alert-success" hidden></div>
+
+    <div class="card">
+      <h2 class="card-title">معلومات المتجر</h2>
+      <form id="settings-form">
+        <div class="form-group">
+          <label for="store_name">اسم المتجر</label>
+          <input type="text" id="store_name" maxlength="100" />
+        </div>
+
+        <div class="form-group">
+          <label for="whatsapp_number">رقم واتساب (بصيغة دولية بدون +)</label>
+          <input type="text" id="whatsapp_number"
+            placeholder="مثال: 9647701234567" pattern="[0-9]{10,15}" />
+          <div class="hint">مثال: 9647701234567 (العراق: 964 + الرقم بدون 0)</div>
+        </div>
+
+        <div class="form-group">
+          <label for="facebook_url">رابط Facebook</label>
+          <input type="url" id="facebook_url" placeholder="https://facebook.com/..." />
+        </div>
+
+        <div class="form-group">
+          <label for="instagram_url">رابط Instagram</label>
+          <input type="url" id="instagram_url" placeholder="https://instagram.com/..." />
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="submit-btn">حفظ</button>
+      </form>
+    </div>
+  </main>
+  <script type="module" src="/js/admin/settings.js"></script>
+</body>
+</html>
