@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>🔍 تشخيص المشروع</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      padding: 20px;
+      max-width: 900px;
+      margin: 0 auto;
+      direction: rtl;
+      background: #f6f8fb;
+      color: #1a1a1a;
+      line-height: 1.6;
+    }
+    h1 { color: #0870DC; margin-bottom: 8px; }
+    .lead { color: #666; margin-bottom: 20px; }
+    button {
+      padding: 12px 24px;
+      background: #0870DC;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 20px;
+    }
+    button:disabled { opacity: 0.6; cursor: wait; }
+    .test {
+      padding: 14px 16px;
+      margin: 10px 0;
+      border-radius: 8px;
+      border-inline-start: 4px solid;
+      font-size: 14px;
+    }
+    .pass { background: #d1fae5; color: #065f46; border-color: #10b981; }
+    .fail { background: #fee2e2; color: #991b1b; border-color: #dc2626; }
+    .warn { background: #fef3c7; color: #92400e; border-color: #f59e0b; }
+    .info { background: #e0f2fe; color: #075985; border-color: #0ea5e9; }
+    .test strong { display: block; margin-bottom: 4px; }
+    pre {
+      background: rgba(0, 0, 0, 0.06);
+      padding: 10px;
+      border-radius: 6px;
+      overflow: auto;
+      font-size: 12px;
+      margin-top: 8px;
+      direction: ltr;
+      text-align: left;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+    code {
+      background: rgba(0, 0, 0, 0.1);
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-family: monospace;
+      direction: ltr;
+      display: inline-block;
+    }
+  </style>
+</head>
+<body>
+  <h1>🔍 تشخيص المشروع</h1>
+  <p class="lead">هذه الصفحة تفحص كل الإعدادات وتخبرك بالضبط ما المشكلة.</p>
+  <button id="run-btn">🔄 بدء الفحص</button>
+  <div id="results"></div>
+
+  <script type="module">
+    const resultsEl = document.getElementById('results');
+    const btn = document.getElementById('run-btn');
+
+    let SUPABASE_URL, SUPABASE_ANON_KEY, supabase;
+
+    function add(status, title, detail) {
+      const icons = { pass: '✅', fail: '❌', warn: '⚠️', info: 'ℹ️' };
+      const div = document.createElement('div');
+      div.className = 'test ' + status;
+      div.innerHTML = `<strong>${icons[status]} ${title}</strong>`
+        + (detail ? `<pre>${String(detail).replace(/</g, '&lt;')}</pre>` : '');
+      resultsEl.appendChild(div);
+    }
+
+    async function run() {
+      resultsEl.innerHTML = '';
+      btn.disabled = true;
+      btn.textContent = 'جاري الفحص...';
+
+      // ===== 1. تحميل config.js =====
+      try {
+        const cfg = await import('/js/config.js');
+        SUPABASE_URL = cfg.SUPABASE_URL;
+        SUPABASE_ANON_KEY = cfg.SUPABASE_ANON_KEY;
+
+        if (!SUPABASE_URL || SUPABASE_URL.includes('PUT_YOUR')) {
+          add('fail', 'config.js: SUPABASE_URL ناقص',
+            'افتح js/config.js واملأ:\nexport const SUPABASE_URL = "https://xxxxx.supabase.co";\n\nابحث عنها في: Supabase → Project Settings → API → Project URL');
+          return;
+        }
+        if (!SUPABASE_ANON_KEY || SUPABASE_ANON_KEY.includes('PUT_YOUR')) {
+          add('fail', 'config.js: SUPABASE_ANON_KEY ناقص',
+            'افتح js/config.js واملأ anon public key\n\nSupabase → Project Settings → API → anon public');
+          return;
+        }
+        add('pass', 'config.js محمّل', `URL: ${SUPABASE_URL}`);
+      } catch (e) {
+        add('fail', 'فشل تحميل config.js', e.message);
+        return;
+      }
+
+      // ===== 2. تحميل supabase-js من CDN =====
+      try {
+        const start = Date.now();
+        const mod = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');
+        supabase = mod.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+        add('pass', `تحميل supabase-js من CDN (${Date.now() - start}ms)`, null);
+      } catch (e) {
+        add('fail', 'فشل تحميل supabase-js من CDN',
+          e.message + '\n\nجرّب فتح الموقع مرة أخرى، أو استخدم اتصال إنترنت مختلف.');
+        return;
+      }
+
+      // ===== 3. الاتصال بجدول products =====
+      try {
+        const start = Date.now();
+        const { data, error, count } = await supabase
+          .from('products')
+          .select('id', { count: 'exact' })
+          .limit(1);
+        const ms = Date.now() - start;
+
+        if (error) {
+          let hint = '';
+          if (error.message.includes('does not exist')) {
+            hint = '\n\n👉 جدول products غير موجود. لم تشغّل supabase/schema.sql بعد.\nافتح Supabase → SQL Editor → الصق schema.sql كاملاً → Run';
+          } else if (error.message.includes('permission denied')) {
+            hint = '\n\n👉 مشكلة RLS. تحقق من السياسات في schema.sql';
+          } else if (error.message.includes('Invalid API key') || error.message.includes('apikey')) {
+            hint = '\n\n👉 مفتاح anon خاطئ. انسخه مجدداً من Supabase → Project Settings → API';
+          }
+          add('fail', `الاتصال بجدول products فشل (${ms}ms)`, error.message + hint);
+        } else {
+          add('pass', `الاتصال بجدول products نجح (${ms}ms)`, `عدد المنتجات: ${count ?? 'غير معروف'}`);
+        }
+      } catch (e) {
+        add('fail', 'استثناء عند قراءة products', e.message);
+      }
+
+      // ===== 4. جدول categories =====
+      try {
+        const start = Date.now();
+        const { data, error } = await supabase.from('categories').select('id, name').limit(100);
+        const ms = Date.now() - start;
+        if (error) {
+          add('fail', 'قراءة categories فشلت', error.message);
+        } else {
+          add('pass', `قراءة categories نجحت (${ms}ms)`, `عدد الفئات: ${data.length}`);
+        }
+      } catch (e) {
+        add('fail', 'استثناء عند قراءة categories', e.message);
+      }
+
+      // ===== 5. جدول store_settings =====
+      try {
+        const { data, error } = await supabase
+          .from('store_settings')
+          .select('*')
+          .eq('id', 1)
+          .maybeSingle();
+
+        if (error) {
+          add('fail', 'قراءة store_settings فشلت', error.message);
+        } else if (!data) {
+          add('warn', 'store_settings: الصف id=1 غير موجود',
+            'اذهب لـ SQL Editor وشغّل:\n\nINSERT INTO public.store_settings (id) VALUES (1);');
+        } else {
+          add('pass', 'store_settings موجود', `اسم المتجر: ${data.store_name}\nواتساب: ${data.whatsapp_number || '(غير مضبوط)'}\nالعرض مفعّل: ${data.offer_active}`);
+        }
+      } catch (e) {
+        add('fail', 'استثناء عند قراءة store_settings', e.message);
+      }
+
+      // ===== 6. Storage Bucket =====
+      try {
+        const { data, error } = await supabase.storage.from('product-images').list();
+        if (error) {
+          add('fail', 'الوصول إلى Storage فشل', error.message + '\n\n👉 تأكد من إنشاء bucket باسم product-images (Public)');
+        } else {
+          add('pass', 'Storage bucket accessible', `عدد الملفات في الجذر: ${data.length}`);
+        }
+      } catch (e) {
+        add('fail', 'استثناء عند فحص Storage', e.message);
+      }
+
+      // ===== 7. جلسة الدخول =====
+      let session = null;
+      try {
+        const { data } = await supabase.auth.getSession();
+        session = data.session;
+
+        if (session) {
+          add('pass', 'جلسة الدخول موجودة',
+            `البريد: ${session.user.email}\nUID: ${session.user.id}`);
+        } else {
+          add('warn', 'جلسة الدخول غير موجودة',
+            'لم تسجل الدخول. اذهب إلى: /admin/login.html\nأو شغّل الفحص مرة أخرى بعد تسجيل الدخول.');
+        }
+      } catch (e) {
+        add('fail', 'استثناء عند فحص الجلسة', e.message);
+      }
+
+      // ===== 8. صلاحية الأدمن =====
+      if (session) {
+        try {
+          const { data, error } = await supabase
+            .from('admin_users')
+            .select('user_id')
+            .eq('user_id', session.user.id)
+            .maybeSingle();
+
+          if (error) {
+            add('fail', 'فحص صلاحية الأدمن فشل', error.message);
+          } else if (!data) {
+            add('fail', '❌ أنت غير مضاف كأدمن في قاعدة البيانات',
+              `👉 هذا هو سبب مشكلتك!\n\nاذهب إلى Supabase → SQL Editor وشغّل:\n\nINSERT INTO public.admin_users (user_id) VALUES ('${session.user.id}');\n\nثم ارجع لهذه الصفحة وأعد الفحص.`);
+          } else {
+            add('pass', '✅ أنت أدمن معتمد', 'لك صلاحيات كاملة على لوحة التحكم');
+          }
+        } catch (e) {
+          add('fail', 'استثناء عند فحص admin_users', e.message);
+        }
+
+        // ===== 9. دالة is_admin =====
+        try {
+          const { data, error } = await supabase.rpc('is_admin');
+          if (error) {
+            add('fail', 'دالة is_admin فشلت',
+              error.message + '\n\n👉 شغّل schema.sql كاملاً مرة أخرى');
+          } else {
+            add(data ? 'pass' : 'warn',
+              `دالة is_admin تُرجع: ${data}`,
+              data ? 'صحيح — أنت أدمن' : 'خاطئ — لست أدمن (أضف نفسك في admin_users)');
+          }
+        } catch (e) {
+          add('fail', 'استثناء عند استدعاء is_admin', e.message);
+        }
+      }
+
+      // ===== 10. سرعة الاتصال =====
+      try {
+        const times = [];
+        for (let i = 0; i < 3; i++) {
+          const t = Date.now();
+          await supabase.from('categories').select('id').limit(1);
+          times.push(Date.now() - t);
+        }
+        const avg = Math.round(times.reduce((a, b) => a + b, 0) / times.length);
+        if (avg > 1500) {
+          add('warn', `متوسط زمن الاستجابة: ${avg}ms`,
+            `بطيء! المشروع قد يكون في منطقة بعيدة.\nالأوقات: ${times.join('ms, ')}ms\n\n👉 حل: انقل مشروع Supabase لمنطقة أقرب (Frankfurt أو Singapore).\nملاحظة: هذه العملية تحذف وتعيد إنشاء المشروع — أخبرني إن أردت المساعدة.`);
+        } else if (avg > 800) {
+          add('info', `متوسط زمن الاستجابة: ${avg}ms`,
+            `متوسط. الأوقات: ${times.join('ms, ')}ms`);
+        } else {
+          add('pass', `متوسط زمن الاستجابة: ${avg}ms`, `سريع. الأوقات: ${times.join('ms, ')}ms`);
+        }
+      } catch (e) {
+        add('fail', 'اختبار السرعة فشل', e.message);
+      }
+
+      btn.disabled = false;
+      btn.textContent = '🔄 إعادة الفحص';
+    }
+
+    btn.addEventListener('click', run);
+  </script>
+</body>
+</html>
