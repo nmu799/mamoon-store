@@ -54,6 +54,15 @@ async function init() {
     const settings = settingsRes.status === 'fulfilled' ? settingsRes.value || {} : {};
     renderLayout({ categories, settings });
 
+    // إزالة أي تحديد افتراضي عن الرئيسية وتحديد الفئة المفتوحة حالياً
+    qs('.nav-categories .nav-link-home')?.classList.remove('active');
+    document.querySelectorAll('.nav-categories .nav-link').forEach((link) => {
+      const href = link.getAttribute('href') || '';
+      if (href.includes(`id=${categoryId}`) || href.includes(`id=${encodeURIComponent(categoryId)}`)) {
+        link.classList.add('active');
+      }
+    });
+
     if (!category) {
       setTitle('الفئة');
       container.innerHTML = emptyStateHtml('🗂️', 'الفئة غير موجودة');
