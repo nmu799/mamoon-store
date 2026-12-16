@@ -5,47 +5,64 @@ import { listPublishedProducts } from './services/products.js';
 import { productsGridHtml, loadingHtml } from './components.js';
 import { qs } from './utils.js';
 
-(async () => {
+const EMPTY_STATE_HTML = `
+  <div class="empty-state">
+    <div class="empty-state-icon">📦</div>
+    <p class="empty-state-text">لم تتم إضافة منتجات بعد</p>
+    <p class="empty-state-hint">
+      إذا كنت مالك المتجر، ادخل إلى
+      <a href="/admin/login.html" class="empty-state-link">لوحة التحكم</a>
+      وأضف أول منتج.
+    </p>
+  </div>
+`;
+
+const ERROR_STATE_HTML = `
+  <div class="empty-state">
+    <div class="empty-state-icon">⚠️</div>
+    <p class="empty-state-text">تعذّر تحميل المنتجات</p>
+    <p class="empty-state-hint">
+      افتح <a href="/diagnostic.html" class="empty-state-link">صفحة التشخيص</a> لمعرفة المشكلة.
+    </p>
+  </div>
+`;
+
+async function init() {
   const container = qs('#products-container');
+  if (!container) {
+    console.error('Home init error: #products-container not found');
+    hideLoader();
+    return;
+  }
+
   container.innerHTML = loadingHtml();
 
   try {
-    const [categories, settings, products] = await Promise.all([
+    const [categoriesRes, settingsRes, productsRes] = await Promise.allSettled([
       listCategories(),
       getSettings(),
       listPublishedProducts()
     ]);
 
-    renderLayout({ categories, settings });
-    document.title = settings?.store_name || 'المتجر';
+    const categories = categoriesRes.status === 'fulfilled' ? categoriesRes.value || [] : [];
+    const settings = settingsRes.status === 'fulfilled' ? settingsRes.value || {} : {};
 
-    if (!products || products.length === 0) {
-      container.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">📦</div>
-          <p class="empty-state-text">لم تتم إضافة منتجات بعد</p>
-          <p style="margin-top:12px; color:var(--text-muted); font-size:14px;">
-            إذا كنت مالك المتجر، ادخل إلى 
-            <a href="/admin/login.html" style="color:var(--primary); font-weight:700; text-decoration:underline;">لوحة التحكم</a>
-            وأضف أول منتج.
-          </p>
-        </div>
-      `;
-    } else {
-      container.innerHTML = productsGridHtml(products);
-    }
+    // المنتجات هي الأساس: إن فشلت نعرض رسالة الخطأ
+    if (productsRes.status === 'rejected') throw productsRes.reason;
+    const products = productsRes.value || [];
+
+    renderLayout({ categories, settings });
+    document.title = settings.store_name || 'المتجر';
+
+    container.innerHTML = products.length
+      ? productsGridHtml(products)
+      : EMPTY_STATE_HTML;
   } catch (err) {
     console.error('Home init error:', err);
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">⚠️</div>
-        <p class="empty-state-text">تعذّر تحميل المنتجات</p>
-        <p style="margin-top:12px; color:var(--text-muted); font-size:14px;">
-          افتح <a href="/diagnostic.html" style="color:var(--primary); font-weight:700; text-decoration:underline;">صفحة التشخيص</a> لمعرفة المشكلة.
-        </p>
-      </div>
-    `;
+    container.innerHTML = ERROR_STATE_HTML;
   } finally {
     hideLoader();
   }
-})();
+}
+
+init();
