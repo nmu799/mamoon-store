@@ -47,12 +47,12 @@ async function init() {
     const categories = categoriesRes.status === 'fulfilled' ? categoriesRes.value || [] : [];
     const settings = settingsRes.status === 'fulfilled' ? settingsRes.value || {} : {};
 
+    renderLayout({ categories, settings });
+    document.title = settings.store_name || 'المتجر';
+
     // المنتجات هي الأساس: إن فشلت نعرض رسالة الخطأ
     if (productsRes.status === 'rejected') throw productsRes.reason;
     const products = productsRes.value || [];
-
-    renderLayout({ categories, settings });
-    document.title = settings.store_name || 'المتجر';
 
     container.innerHTML = products.length
       ? productsGridHtml(products)
