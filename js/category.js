@@ -5,57 +5,76 @@ import { listPublishedProducts } from './services/products.js';
 import { productsGridHtml, loadingHtml } from './components.js';
 import { getQueryParam, qs } from './utils.js';
 
-(async () => {
-  const categoryId = getQueryParam('id');
+const emptyStateHtml = (icon, text) => `
+  <div class="empty-state">
+    <div class="empty-state-icon">${icon}</div>
+    <p class="empty-state-text">${text}</p>
+  </div>
+`;
+
+async function init() {
   const container = qs('#products-container');
   const title = qs('#category-title');
+  const categoryId = (getQueryParam('id') || '').trim();
 
-  if (!categoryId) {
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">🗂️</div>
-        <p class="empty-state-text">الفئة غير محددة</p>
-      </div>
-    `;
+  if (!container) {
+    console.error('Category page error: #products-container not found');
     hideLoader();
     return;
   }
 
+  const setTitle = (text) => {
+    if (title) title.textContent = text;
+  };
+
   container.innerHTML = loadingHtml();
 
   try {
-    const [categories, settings, category, products] = await Promise.all([
-      listCategories(),
-      getSettings(),
-      getCategory(categoryId),
-      listPublishedProducts({ categoryId })
-    ]);
+    // الهيكل (التصنيفات والإعدادات) مستقل عن الفئة المطلوبة
+    const layoutPromise = Promise.allSettled([listCategories(), getSettings()]);
 
-    renderLayout({ categories, settings });
-
-    if (!category) {
-      title.textContent = 'الفئة';
-      container.innerHTML = `
-        <div class="empty-state">
-          <div class="empty-state-icon">🗂️</div>
-          <p class="empty-state-text">الفئة غير موجودة</p>
-        </div>
-      `;
+    if (!categoryId) {
+      const [catsRes, settingsRes] = await layoutPromise;
+      const settings = settingsRes.status === 'fulfilled' ? settingsRes.value || {} : {};
+      renderLayout({
+        categories: catsRes.status === 'fulfilled' ? catsRes.value || [] : [],
+        settings
+      });
+      setTitle('الفئة');
+      container.innerHTML = emptyStateHtml('🗂️', 'الفئة غير محددة');
       return;
     }
 
-    title.textContent = category.name;
-    document.title = `${category.name} — ${settings?.store_name || 'المتجر'}`;
-    container.innerHTML = productsGridHtml(products, 'لا توجد منتجات في هذه الفئة');
+    const [[catsRes, settingsRes], category] = await Promise.all([
+      layoutPromise,
+      getCategory(categoryId)
+    ]);
+
+    const categories = catsRes.status === 'fulfilled' ? catsRes.value || [] : [];
+    const settings = settingsRes.status === 'fulfilled' ? settingsRes.value || {} : {};
+    renderLayout({ categories, settings });
+
+    if (!category) {
+      setTitle('الفئة');
+      container.innerHTML = emptyStateHtml('🗂️', 'الفئة غير موجودة');
+      return;
+    }
+
+    setTitle(category.name);
+    document.title = `${category.name} — ${settings.store_name || 'المتجر'}`;
+
+    // المنتجات تُجلب فقط بعد التأكد من وجود الفئة
+    const products = await listPublishedProducts({ categoryId });
+    container.innerHTML = productsGridHtml(
+      products || [],
+      'لا توجد منتجات في هذه الفئة'
+    );
   } catch (err) {
     console.error('Category page error:', err);
-    container.innerHTML = `
-      <div class="empty-state">
-        <div class="empty-state-icon">⚠️</div>
-        <p class="empty-state-text">تعذّر تحميل الفئة</p>
-      </div>
-    `;
+    container.innerHTML = emptyStateHtml('⚠️', 'تعذّر تحميل الفئة');
   } finally {
     hideLoader();
   }
-})();
+}
+
+init();
