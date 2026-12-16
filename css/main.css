@@ -5,7 +5,7 @@
   --accent: #FF6600;
   --accent-dark: #E05500;
   --gold: #F1C548;
-  --bg: #F4F5F7;
+  --bg: #F6F8FB;
   --surface: #FFFFFF;
   --text: #1A1A1A;
   --text-muted: #6B7280;
@@ -15,7 +15,7 @@
   --radius: 10px;
   --radius-lg: 16px;
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.06);
-  --shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+  --shadow: 0 2px 12px rgba(8, 112, 220, 0.08);
   --shadow-lg: 0 8px 32px rgba(0, 0, 0, 0.12);
   --font: 'Cairo', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
@@ -46,7 +46,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   padding: 0 12px;
 }
 
-#main-content { flex: 1; padding: 14px 0 90px; min-height: 60vh; }
+#main-content { flex: 1; padding: 16px 0 90px; min-height: 60vh; }
 
 /* ===== Offer Bar ===== */
 .offer-bar {
@@ -123,7 +123,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 }
 .search-btn:hover { color: var(--primary); }
 
-/* ===== Category Pills (Dubizzle Filter Style) ===== */
+/* ===== Category Pills ===== */
 .nav-categories {
   background: var(--surface);
   overflow-x: auto;
@@ -175,7 +175,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   border-radius: 3px;
 }
 
-/* ===== Products List (Horizontal Dubizzle Cards) ===== */
+/* ===== Products List (Horizontal Cards) ===== */
 .products-grid {
   display: flex;
   flex-direction: column;
@@ -195,87 +195,65 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   min-width: 0;
   padding: 10px;
   gap: 12px;
-  position: relative;
 }
 .product-card:hover {
   box-shadow: var(--shadow);
   border-color: #D6E4F5;
 }
 
-/* Image on the right (RTL start) */
+/* إطار الصورة بنفس لون الخلفية بدون حدود */
 .product-card-image {
   position: relative;
   width: 112px;
   height: 112px;
   flex-shrink: 0;
-  background: #EEF2F7;
+  background: var(--bg);
   border-radius: 10px;
   overflow: hidden;
-  align-self: flex-start;
+  border: none;
 }
 .product-card-image img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  transition: transform 0.3s;
+  object-fit: contain;
+  object-position: center;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
-.product-card:hover .product-card-image img { transform: scale(1.04); }
 
-/* Discount / Feature badge top-right of image */
 .discount-badge {
   position: absolute;
   top: 6px;
   inset-inline-start: 6px;
-  background: var(--gold);
-  color: #1A1A1A;
-  font-size: 10px;
-  font-weight: 800;
-  padding: 2px 7px;
-  border-radius: 6px;
-  box-shadow: 0 1px 4px rgba(0,0,0,0.15);
-}
-
-/* Image count badge bottom-left of image */
-.card-image-count {
-  position: absolute;
-  bottom: 6px;
-  inset-inline-end: 6px;
-  background: rgba(17, 24, 39, 0.78);
-  color: #FFFFFF;
-  font-size: 10px;
+  background: var(--accent);
+  color: white;
+  font-size: 11px;
   font-weight: 700;
-  padding: 2px 6px;
-  border-radius: 6px;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  z-index: 2;
 }
 
-/* Card Content (Left side in RTL) */
 .product-card-body {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 4px;
-}
-
-.product-card-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
 }
 
 .product-card-price {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 8px;
   flex-wrap: wrap;
 }
 .price-current {
-  font-size: 16px;
+  font-size: 17px;
   font-weight: 900;
   color: var(--text);
 }
@@ -285,17 +263,6 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   color: var(--text-muted);
   text-decoration: line-through;
   font-weight: 600;
-}
-
-/* Heart icon like Dubizzle */
-.card-heart-icon {
-  color: #374151;
-  flex-shrink: 0;
-  width: 22px;
-  height: 22px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
 }
 
 .product-card-name {
@@ -310,40 +277,15 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   text-align: start;
 }
 
-.product-card-desc {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  text-align: start;
-}
-
-.product-card-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  margin-top: 2px;
-  flex-wrap: wrap;
-}
-
 .warranty-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
+  display: inline-block;
+  align-self: flex-start;
   background: var(--primary-light);
   color: var(--primary-dark);
   font-size: 11px;
   font-weight: 700;
   padding: 2px 8px;
-  border-radius: 6px;
-}
-
-.card-meta-time {
-  font-size: 11px;
-  color: var(--text-muted);
-  margin-inline-start: auto;
+  border-radius: 999px;
 }
 
 /* ===== Empty / Loading ===== */
@@ -445,33 +387,37 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 .btn-danger:hover { background: #B91C1C; }
 .btn-block { width: 100%; }
 
-/* ===== Dubizzle Style Product Details Page ===== */
+/* ===== Product Details Page ===== */
 .product-details-page {
-  background: var(--surface);
+  background: var(--bg);
   border-radius: 0;
-  box-shadow: var(--shadow-sm);
+  box-shadow: none;
   overflow: hidden;
-  border: 1px solid #ECEEF2;
+  border: none;
   margin: 0 -12px;
 }
 
-/* Top Gallery like Screenshots */
+/* عارض الصورة: بدون إطار، بنفس لون خلفية الصفحة، والصورة كاملة أياً كان حجمها */
 .gallery-main {
   position: relative;
-  aspect-ratio: 4 / 3;
-  max-height: 380px;
   width: 100%;
-  background: #1D6FD8;
+  height: 340px;
+  background: var(--bg);
+  border: none;
   overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
 }
 .gallery-main img {
+  position: absolute;
+  inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  object-position: center;
+  padding: 0;
+  background: transparent;
+  border: none;
 }
+
 .gallery-arrow {
   position: absolute;
   top: 50%;
@@ -492,65 +438,19 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 .gallery-arrow.prev { inset-inline-end: 10px; }
 .gallery-arrow.next { inset-inline-start: 10px; }
 
-.gallery-counter {
-  position: absolute;
-  bottom: 10px;
-  inset-inline-start: 10px;
-  background: rgba(17, 24, 39, 0.78);
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 700;
-  padding: 3px 9px;
-  border-radius: 6px;
-  z-index: 2;
-}
-
-.gallery-dots {
-  position: absolute;
-  bottom: 12px;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  gap: 6px;
-  z-index: 2;
-}
-.gallery-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.55);
-}
-.gallery-dot.active {
-  background: #FFFFFF;
-  width: 9px;
-  height: 9px;
-}
-
-.gallery-badge {
-  position: absolute;
-  bottom: 10px;
-  inset-inline-end: 10px;
-  background: #1D9BF0;
-  color: #FFFFFF;
-  font-size: 12px;
-  font-weight: 800;
-  padding: 4px 10px;
-  border-radius: 6px;
-  z-index: 2;
-}
-
 .gallery-thumbs {
   display: flex;
   gap: 8px;
   padding: 10px 14px;
   overflow-x: auto;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  background: var(--bg);
+  border: none;
 }
 .gallery-thumb {
+  position: relative;
   flex-shrink: 0;
-  width: 56px;
-  height: 56px;
+  width: 60px;
+  height: 60px;
   border-radius: 8px;
   overflow: hidden;
   border: 2px solid transparent;
@@ -558,31 +458,27 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   background: var(--bg);
 }
 .gallery-thumb.active { border-color: var(--primary); }
-.gallery-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.gallery-thumb img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  padding: 0;
+  background: transparent;
+}
 
-/* Details Content below image */
 .product-info {
   padding: 14px 16px 20px;
+  background: var(--bg);
 }
 
-.product-top-actions {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 6px;
-}
-.product-top-icons {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  color: #374151;
-}
 .product-info .price-box {
   display: flex;
   align-items: baseline;
   gap: 10px;
   flex-wrap: wrap;
+  margin-bottom: 6px;
 }
 .product-info .price-box .price-current {
   font-size: 22px;
@@ -597,81 +493,67 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   font-size: 18px;
   font-weight: 700;
   color: var(--text);
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   line-height: 1.4;
 }
 
-.product-meta-row {
+.product-info .meta {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   flex-wrap: wrap;
-  font-size: 12.5px;
-  color: var(--text-muted);
-  padding-bottom: 12px;
-  border-bottom: 1px solid var(--border);
   margin-bottom: 14px;
 }
+.product-info .meta-tag {
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 700;
+}
+.product-info .meta-tag.warranty { background: #FEF3C7; color: #92400E; }
 
-/* Details Table like "التفاصيل" in screenshot */
-.details-heading {
+/* ===== الوصف الطويل (التفاصيل) ===== */
+.description-block {
+  padding-top: 14px;
+  margin-top: 6px;
+}
+.description-heading {
   font-size: 16px;
   font-weight: 800;
   color: var(--text);
-  margin-bottom: 10px;
+  margin-bottom: 8px;
   text-align: start;
 }
-.details-table {
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  overflow: hidden;
-  margin-bottom: 16px;
-  background: var(--surface);
-}
-.details-row {
-  display: flex;
-  align-items: stretch;
-  border-bottom: 1px solid var(--border);
-  font-size: 14px;
-}
-.details-row:last-child { border-bottom: none; }
-.details-label {
-  width: 38%;
-  background: #F3F4F6;
-  color: var(--text-muted);
-  font-weight: 600;
-  padding: 12px 14px;
-  text-align: start;
-  display: flex;
-  align-items: center;
-}
-.details-value {
-  flex: 1;
-  background: var(--surface);
-  color: var(--text);
-  font-weight: 700;
-  padding: 12px 14px;
-  text-align: start;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.product-info .description {
-  color: var(--text-muted);
-  font-size: 14px;
-  line-height: 1.8;
-  margin-bottom: 16px;
+.description {
+  color: #374151;
+  font-size: 15px;
+  line-height: 1.9;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
-  background: #F9FAFB;
-  padding: 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
+  word-break: break-word;
+  background: transparent;
+  padding: 0;
+  border: none;
+  text-align: start;
 }
+.description.is-collapsed {
+  display: -webkit-box;
+  -webkit-line-clamp: 5;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.desc-toggle-btn {
+  margin-top: 8px;
+  color: var(--primary);
+  font-weight: 700;
+  font-size: 14px;
+  padding: 4px 0;
+  display: inline-block;
+}
+.desc-toggle-btn:hover { text-decoration: underline; }
 
-/* Bottom Sticky Contact Bar like Dubizzle */
+/* Bottom Sticky Actions */
 .product-bottom-bar {
   position: fixed;
   bottom: 0;
@@ -755,7 +637,11 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   width: 56px;
   height: 56px;
   border-radius: 8px;
-  object-fit: cover;
+  object-fit: contain;
+  background: transparent;
+  padding: 0;
+  border: none;
+  flex-shrink: 0;
 }
 .modal-product-summary h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
 .modal-product-summary p { font-size: 15px; font-weight: 800; color: var(--primary); }
@@ -794,16 +680,15 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 
 /* ===== Responsive ===== */
 @media (min-width: 768px) {
-  .product-details-page {
-    margin: 0;
-    border-radius: 14px;
+  .gallery-main {
+    height: 440px;
   }
   .product-card-image {
-    width: 140px;
-    height: 140px;
+    width: 136px;
+    height: 136px;
   }
   .price-current { font-size: 18px; }
-  .product-card-name { font-size: 16px; }
+  .product-card-name { font-size: 15px; }
   .product-bottom-bar {
     max-width: 900px;
     margin: 0 auto;
@@ -818,4 +703,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   .header-brand-name { font-size: 16px; }
   .header-search { order: 3; flex-basis: 100%; }
   .footer-inner { flex-direction: column; text-align: center; }
+  .gallery-main {
+    height: 300px;
+  }
 }
