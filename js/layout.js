@@ -5,17 +5,20 @@ import { renderWhatsAppFab } from './whatsapp.js';
 //  شاشة التحميل المتحركة
 //  - الزيارة الأولى: أنميشن كامل (2.4 ثانية)
 //  - التنقلات التالية: نسخة سريعة (1.1 ثانية)
-//  - يظهر الشعار فور الضغط على أي رابط داخلي
+//  - عند الانتقال بين الصفحات يُستأنف الأنميشن ولا يبدأ من الصفر
 // =====================================================================
 
 const LOADER_ID = 'app-loader';
 const LOADER_SEEN_KEY = 'loaderSeen';
+const NAV_KEY = 'loaderNavTs';
 const MAX_WAIT_MS = 15000;
+const RESUME_WINDOW_MS = 10000;
 
 // وصول آمن لـ sessionStorage
 const store = {
   get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
-  set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* تجاهل */ } }
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* تجاهل */ } },
+  del(k) { try { sessionStorage.removeItem(k); } catch { /* تجاهل */ } }
 };
 
 // يسمح فقط بروابط http(s)
@@ -40,21 +43,35 @@ function clearTimers() {
   hideTimer = failsafeTimer = null;
 }
 
+function removeBootCover() {
+  document.getElementById('boot-cover')?.remove();
+}
+
 function injectLoader(forceFast = false) {
-  // إدراج معلّق بانتظار الـ body: لا نكرره
   if (pendingInsert) return;
 
   // محمّل ظاهر الآن: لا نعيد الأنميشن
   const existing = document.getElementById(LOADER_ID);
   if (existing) {
     if (!existing.classList.contains('app-loader-hide')) return;
-    // يختفي حالياً: نزيله ونبدأ من جديد
     existing.remove();
   }
 
   const isFirst = !store.get(LOADER_SEEN_KEY);
   const fast = forceFast || !isFirst;
   store.set(LOADER_SEEN_KEY, '1');
+
+  // استئناف الأنميشن القادم من الصفحة السابقة
+  let elapsed = 0;
+  if (!forceFast) {
+    const ts = Number(store.get(NAV_KEY));
+    store.del(NAV_KEY);
+    const d = Date.now() - ts;
+    if (ts && d >= 0 && d < RESUME_WINDOW_MS) {
+      elapsed = d / 1000;
+      loaderStart = ts; // الحد الأدنى للعرض يُحسب من لحظة الضغط
+    }
+  }
 
   // ---------- الأنماط ----------
   if (!document.getElementById('app-loader-styles')) {
@@ -99,18 +116,18 @@ function injectLoader(forceFast = false) {
         opacity: 0;
       }
       #${LOADER_ID}.go #loader-shape {
-        animation: loader-draw 1.8s cubic-bezier(.6,0,.3,1) .2s forwards,
-                   loader-fillin .8s ease 1.6s forwards;
+        animation: loader-draw 1.8s cubic-bezier(.6,0,.3,1) calc(.2s - var(--el, 0s)) forwards,
+                   loader-fillin .8s ease calc(1.6s - var(--el, 0s)) forwards;
       }
       #${LOADER_ID}.go #loader-dot {
-        animation: loader-drop .7s cubic-bezier(.3,1.6,.5,1) 1.9s forwards;
+        animation: loader-drop .7s cubic-bezier(.3,1.6,.5,1) calc(1.9s - var(--el, 0s)) forwards;
       }
       #${LOADER_ID}.fast.go #loader-shape {
-        animation: loader-draw .6s ease 0s forwards,
-                   loader-fillin .3s ease .5s forwards;
+        animation: loader-draw .6s ease calc(0s - var(--el, 0s)) forwards,
+                   loader-fillin .3s ease calc(.5s - var(--el, 0s)) forwards;
       }
       #${LOADER_ID}.fast.go #loader-dot {
-        animation: loader-drop .35s cubic-bezier(.3,1.6,.5,1) .7s forwards;
+        animation: loader-drop .35s cubic-bezier(.3,1.6,.5,1) calc(.7s - var(--el, 0s)) forwards;
       }
       #${LOADER_ID}.fast #loader-text { display: none; }
       @keyframes loader-draw { to { stroke-dashoffset: 0; } }
@@ -125,7 +142,7 @@ function injectLoader(forceFast = false) {
         font-weight: 600;
         letter-spacing: 0.3px;
         opacity: 0;
-        animation: loader-text-in 400ms ease 3s forwards;
+        animation: loader-text-in 400ms ease calc(3s - var(--el, 0s)) forwards;
       }
       @keyframes loader-text-in { to { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) {
@@ -149,6 +166,7 @@ function injectLoader(forceFast = false) {
   loader.id = LOADER_ID;
   loader.setAttribute('role', 'status');
   loader.setAttribute('aria-label', 'جاري تحميل المتجر');
+  loader.style.setProperty('--el', `${elapsed}s`);
   loader.innerHTML = `
     <svg viewBox="0 0 1050 1050" aria-hidden="true">
       <g transform="translate(0 274)">
@@ -164,9 +182,9 @@ function injectLoader(forceFast = false) {
 
   const insert = () => {
     pendingInsert = false;
-    // حماية أخيرة: لا نُدرج نسخة ثانية
     if (document.getElementById(LOADER_ID)) return;
     document.body.insertBefore(loader, document.body.firstChild);
+    removeBootCover(); // الشعار صار يغطي الشاشة
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     requestAnimationFrame(() => {
@@ -187,11 +205,12 @@ function injectLoader(forceFast = false) {
 export function showLoader() {
   clearTimers();
   const active = document.getElementById(LOADER_ID);
-  // نعيد ضبط وقت البداية فقط إذا لم يكن هناك محمّل ظاهر
   if (!active || active.classList.contains('app-loader-hide')) {
     loaderStart = Date.now();
   }
   injectLoader(true);
+  // نحفظ وقت البدء ليستكمل الأنميشن في الصفحة التالية
+  store.set(NAV_KEY, String(loaderStart));
   failsafeTimer = setTimeout(hideLoader, MAX_WAIT_MS);
 }
 
@@ -199,9 +218,13 @@ export function hideLoader() {
   clearTimeout(hideTimer);
   clearTimeout(failsafeTimer);
   failsafeTimer = null;
+  store.del(NAV_KEY);
 
   const el0 = document.getElementById(LOADER_ID);
-  if (!el0 || el0.classList.contains('app-loader-hide')) return;
+  if (!el0 || el0.classList.contains('app-loader-hide')) {
+    removeBootCover();
+    return;
+  }
 
   const fast = el0.dataset.fast === '1';
   const wait = Math.max(0, loaderMin(fast) - (Date.now() - loaderStart));
@@ -234,6 +257,8 @@ document.addEventListener('click', (e) => {
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
   clearTimers();
+  store.del(NAV_KEY);
+  removeBootCover();
   document.getElementById(LOADER_ID)?.remove();
   document.documentElement.style.overflow = prevOverflow;
 });
