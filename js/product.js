@@ -67,7 +67,6 @@ async function init() {
     hideLoader();
   }
 
-  // العرض منفصل عن التحميل حتى لا يُخفي أخطاءَه رسالةُ «تعذّر التحميل»
   try {
     document.title = `${product.name} — ${settings.store_name || 'المتجر'}`;
     renderProduct(product, settings);
@@ -77,26 +76,43 @@ async function init() {
   }
 }
 
-function renderGallery(images, name) {
-  if (images.length === 0) {
-    return `<div class="gallery-main"><img src="${escapeHtml(CONFIG.PLACEHOLDER_IMAGE)}" alt="" /></div>`;
+function renderGallery(images, name, hasDiscount) {
+  const count = images.length;
+
+  if (count === 0) {
+    return `
+      <div class="gallery-main">
+        <img src="${escapeHtml(CONFIG.PLACEHOLDER_IMAGE)}" alt="${escapeHtml(name)}" />
+        <span class="gallery-counter">1 / 1 🖼️</span>
+        ${hasDiscount ? '<span class="gallery-badge">مميز</span>' : ''}
+      </div>
+    `;
   }
 
   return `
     <div class="gallery-main" id="gallery-main">
       <img id="gallery-main-img" src="${escapeHtml(images[0].url)}" alt="${escapeHtml(name)}" />
-      ${images.length > 1 ? `
+      ${count > 1 ? `
         <button type="button" class="gallery-arrow prev" id="gallery-prev" aria-label="السابق">‹</button>
         <button type="button" class="gallery-arrow next" id="gallery-next" aria-label="التالي">›</button>
       ` : ''}
+      <span class="gallery-counter" id="gallery-counter">1 / ${count} 🖼️</span>
+      ${hasDiscount ? '<span class="gallery-badge">مميز</span>' : ''}
+      ${count > 1 ? `
+        <div class="gallery-dots" id="gallery-dots">
+          ${images.map((_, idx) => `<span class="gallery-dot ${idx === 0 ? 'active' : ''}"></span>`).join('')}
+        </div>
+      ` : ''}
     </div>
-    <div class="gallery-thumbs" id="gallery-thumbs">
-      ${images.map((img, idx) => `
-        <button type="button" class="gallery-thumb ${idx === 0 ? 'active' : ''}" data-index="${idx}" aria-label="صورة ${idx + 1}">
-          <img src="${escapeHtml(img.url)}" alt="" />
-        </button>
-      `).join('')}
-    </div>
+    ${count > 1 ? `
+      <div class="gallery-thumbs" id="gallery-thumbs">
+        ${images.map((img, idx) => `
+          <button type="button" class="gallery-thumb ${idx === 0 ? 'active' : ''}" data-index="${idx}" aria-label="صورة ${idx + 1}">
+            <img src="${escapeHtml(img.url)}" alt="" />
+          </button>
+        `).join('')}
+      </div>
+    ` : ''}
   `;
 }
 
@@ -106,19 +122,32 @@ function setupGallery(images) {
   let currentIndex = 0;
   const mainImg = qs('#gallery-main-img');
   const thumbs = qs('#gallery-thumbs');
-  if (!mainImg || !thumbs) return;
+  const counter = qs('#gallery-counter');
+  const dots = qs('#gallery-dots');
+  if (!mainImg) return;
 
   const setImage = (idx) => {
     currentIndex = (idx + images.length) % images.length;
     mainImg.src = images[currentIndex].url;
-    thumbs.querySelectorAll('.gallery-thumb').forEach((t, i) => {
-      t.classList.toggle('active', i === currentIndex);
-    });
+
+    if (counter) {
+      counter.textContent = `${currentIndex + 1} / ${images.length} 🖼️`;
+    }
+    if (thumbs) {
+      thumbs.querySelectorAll('.gallery-thumb').forEach((t, i) => {
+        t.classList.toggle('active', i === currentIndex);
+      });
+    }
+    if (dots) {
+      dots.querySelectorAll('.gallery-dot').forEach((d, i) => {
+        d.classList.toggle('active', i === currentIndex);
+      });
+    }
   };
 
   qs('#gallery-prev')?.addEventListener('click', () => setImage(currentIndex - 1));
   qs('#gallery-next')?.addEventListener('click', () => setImage(currentIndex + 1));
-  thumbs.addEventListener('click', (e) => {
+  thumbs?.addEventListener('click', (e) => {
     const thumb = e.target.closest('.gallery-thumb');
     if (!thumb) return;
     const idx = parseInt(thumb.dataset.index, 10);
@@ -231,24 +260,71 @@ function renderProduct(product, settings) {
   const images = product.product_images || [];
   const hasDiscount = product.old_price && Number(product.old_price) > Number(product.price);
 
+  const detailsRows = [];
+  if (product.categories?.name) {
+    detailsRows.push({ label: 'القسم', value: escapeHtml(product.categories.name) });
+  }
+  detailsRows.push({ label: 'الماركة', value: 'متجر مامون' });
+  detailsRows.push({
+    label: 'الحالة',
+    value: product.warranty ? '✓ متوفر مع ضمان' : '✓ متوفر'
+  });
+  if (product.warranty) {
+    detailsRows.push({ label: 'الضمان', value: '✓ يوجد ضمان' });
+  }
+
   container.innerHTML = `
-    <div class="product-details">
-      <div>${renderGallery(images, product.name)}</div>
+    <div class="product-details-page">
+      <div>${renderGallery(images, product.name, hasDiscount)}</div>
+
       <div class="product-info">
+        <div class="product-top-actions">
+          <div class="price-box">
+            <span class="price-current ${hasDiscount ? 'price-discount' : ''}">${formatPrice(product.price)}</span>
+            ${hasDiscount ? `<span class="price-old">${formatPrice(product.old_price)}</span>` : ''}
+          </div>
+          <div class="product-top-icons" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+              <polyline points="16 6 12 2 8 6"></polyline>
+              <line x1="12" y1="2" x2="12" y2="15"></line>
+            </svg>
+          </div>
+        </div>
+
         <h1>${escapeHtml(product.name)}</h1>
-        <div class="price-box">
-          <span class="price-current ${hasDiscount ? 'price-discount' : ''}">${formatPrice(product.price)}</span>
-          ${hasDiscount ? `<span class="price-old">${formatPrice(product.old_price)}</span>` : ''}
+
+        <div class="product-meta-row">
+          <span>${product.categories?.name ? escapeHtml(product.categories.name) : 'متجر مامون'}</span>
+          <span>${product.warranty ? 'يوجد ضمان' : 'متوفر'}</span>
         </div>
-        <div class="meta">
-          ${product.categories ? `<span class="meta-tag">${escapeHtml(product.categories.name)}</span>` : ''}
-          ${product.warranty ? '<span class="meta-tag warranty">✓ يوجد ضمان</span>' : ''}
+
+        <h2 class="details-heading">التفاصيل</h2>
+        <div class="details-table">
+          ${detailsRows.map(row => `
+            <div class="details-row">
+              <div class="details-label">${row.label}</div>
+              <div class="details-value">${row.value}</div>
+            </div>
+          `).join('')}
         </div>
-        ${product.description ? `<div class="description">${escapeHtml(product.description)}</div>` : ''}
-        <div class="actions">
-          <button type="button" class="btn btn-accent" id="buy-btn">🛒 شراء</button>
-          <button type="button" class="btn btn-outline" id="inquire-btn">💬 استفسار</button>
-        </div>
+
+        ${product.description ? `
+          <h2 class="details-heading">الوصف</h2>
+          <div class="description">${escapeHtml(product.description)}</div>
+        ` : ''}
+      </div>
+
+      <div class="product-bottom-bar">
+        <button type="button" class="btn btn-whatsapp-ask" id="inquire-btn">
+          💬 استفسار واتساب
+        </button>
+        <button type="button" class="btn btn-buy-main" id="buy-btn">
+          🛒 شراء الآن
+        </button>
       </div>
     </div>
   `;
