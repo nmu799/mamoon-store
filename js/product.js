@@ -1,4 +1,4 @@
-import { renderLayout } from './layout.js';
+import { renderLayout, hideLoader } from './layout.js';
 import { listCategories } from './services/categories.js';
 import { getSettings } from './services/settings.js';
 import { getProduct } from './services/products.js';
@@ -17,6 +17,7 @@ import { CONFIG } from './config.js';
         <p class="empty-state-text">المنتج غير محدد</p>
       </div>
     `;
+    hideLoader();
     return;
   }
 
@@ -51,6 +52,8 @@ import { CONFIG } from './config.js';
         <p class="empty-state-text">تعذّر تحميل المنتج</p>
       </div>
     `;
+  } finally {
+    hideLoader();
   }
 })();
 
@@ -100,7 +103,6 @@ function renderProduct(product, settings) {
     </div>
   `;
 
-  // معرض الصور
   if (images.length > 1) {
     let currentIndex = 0;
     const mainImg = qs('#gallery-main-img');
@@ -122,7 +124,6 @@ function renderProduct(product, settings) {
     });
   }
 
-  // المودال
   const modal = qs('#order-modal');
   let orderType = 'buy';
 
