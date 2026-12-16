@@ -72,7 +72,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 12px 0;
+  padding: 12px 16px;
   flex-wrap: wrap;
 }
 .header-brand {
@@ -102,11 +102,12 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 .header-search:focus-within { border-color: var(--primary); }
 .search-input {
   flex: 1;
+  min-width: 0;
   padding: 10px 18px;
   background: transparent;
   border: none;
   outline: none;
-  font-size: 15px;
+  font-size: 16px;
   color: var(--text);
 }
 .search-input::placeholder { color: var(--text-muted); }
@@ -171,6 +172,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   transition: transform 0.2s, box-shadow 0.2s;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 .product-card:hover { transform: translateY(-3px); box-shadow: var(--shadow-lg); }
 .product-card-image {
@@ -247,6 +249,8 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 }
 .empty-state-icon { font-size: 48px; margin-bottom: 12px; }
 .empty-state-text { font-size: 16px; font-weight: 600; }
+.empty-state-hint { font-size: 14px; margin-top: 8px; }
+.empty-state-link { color: var(--primary); font-weight: 700; }
 .spinner {
   width: 36px;
   height: 36px;
@@ -263,7 +267,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   background: #0F172A;
   color: #CBD5E1;
   margin-top: 40px;
-  padding: 24px 0;
+  padding: 24px 0 90px;
 }
 .footer-inner {
   display: flex;
@@ -343,9 +347,10 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   padding: 24px;
   box-shadow: var(--shadow);
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 32px;
 }
+.product-details > div { min-width: 0; }
 .gallery-main {
   position: relative;
   aspect-ratio: 1 / 1;
@@ -366,12 +371,13 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   display: flex;
   align-items: center;
   justify-content: center;
+  font-size: 24px;
   box-shadow: var(--shadow);
   transition: background 0.2s;
 }
 .gallery-arrow:hover { background: var(--primary); color: white; }
-.gallery-arrow.prev { inset-inline-end: 12px; }
-.gallery-arrow.next { inset-inline-start: 12px; }
+.gallery-arrow.prev { inset-inline-start: 12px; }
+.gallery-arrow.next { inset-inline-end: 12px; }
 .gallery-thumbs {
   display: flex;
   gap: 8px;
@@ -428,7 +434,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   line-height: 1.8;
   margin-bottom: 24px;
   white-space: pre-wrap;
-  word-wrap: break-word;
+  overflow-wrap: anywhere;
 }
 .product-info .actions {
   display: flex;
@@ -495,6 +501,12 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 .modal-product-summary h3 { font-size: 14px; font-weight: 700; margin-bottom: 4px; }
 .modal-product-summary p { font-size: 15px; font-weight: 800; color: var(--primary); }
 
+.form-error {
+  color: var(--danger);
+  font-weight: 700;
+  font-size: 14px;
+  margin-bottom: 12px;
+}
 .form-group { margin-bottom: 16px; }
 .form-group label {
   display: block;
@@ -523,7 +535,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
 
 /* ===== Responsive ===== */
 @media (max-width: 768px) {
-  .product-details { grid-template-columns: 1fr; gap: 20px; padding: 16px; }
+  .product-details { grid-template-columns: minmax(0, 1fr); gap: 20px; padding: 16px; }
   .product-info h1 { font-size: 20px; }
   .product-info .price-box .price-current { font-size: 24px; }
 }
@@ -532,7 +544,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   .header-logo { height: 36px; }
   .header-brand-name { font-size: 17px; }
   .header-search { order: 3; flex-basis: 100%; max-width: 100%; }
-  .products-grid { grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .products-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .product-card-name { font-size: 13px; }
   .price-current { font-size: 15px; }
   .footer-inner { flex-direction: column; text-align: center; }
