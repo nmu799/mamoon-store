@@ -150,7 +150,7 @@ input, textarea, select { font-family: inherit; font-size: 1rem; }
   flex-shrink: 0;
 }
 .nav-link:hover,
-.nav-link-home {
+.nav-link.active {
   background: var(--primary-light);
   border-color: var(--primary);
   color: var(--primary-dark);
