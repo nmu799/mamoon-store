@@ -32,6 +32,7 @@ let loaderStart = Date.now();
 let hideTimer = null;
 let failsafeTimer = null;
 let prevOverflow = '';
+let pendingInsert = false;
 
 function clearTimers() {
   clearTimeout(hideTimer);
@@ -40,11 +41,20 @@ function clearTimers() {
 }
 
 function injectLoader(forceFast = false) {
+  // إدراج معلّق بانتظار الـ body: لا نكرره
+  if (pendingInsert) return;
+
+  // محمّل ظاهر الآن: لا نعيد الأنميشن
+  const existing = document.getElementById(LOADER_ID);
+  if (existing) {
+    if (!existing.classList.contains('app-loader-hide')) return;
+    // يختفي حالياً: نزيله ونبدأ من جديد
+    existing.remove();
+  }
+
   const isFirst = !store.get(LOADER_SEEN_KEY);
   const fast = forceFast || !isFirst;
   store.set(LOADER_SEEN_KEY, '1');
-
-  document.getElementById(LOADER_ID)?.remove();
 
   // ---------- الأنماط ----------
   if (!document.getElementById('app-loader-styles')) {
@@ -153,6 +163,9 @@ function injectLoader(forceFast = false) {
   loader.dataset.fast = fast ? '1' : '';
 
   const insert = () => {
+    pendingInsert = false;
+    // حماية أخيرة: لا نُدرج نسخة ثانية
+    if (document.getElementById(LOADER_ID)) return;
     document.body.insertBefore(loader, document.body.firstChild);
     prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
@@ -161,15 +174,23 @@ function injectLoader(forceFast = false) {
     });
   };
 
-  if (document.body) insert();
-  else document.addEventListener('DOMContentLoaded', insert, { once: true });
+  if (document.body) {
+    insert();
+  } else {
+    pendingInsert = true;
+    document.addEventListener('DOMContentLoaded', insert, { once: true });
+  }
 }
 
 // ---------- الدوال المُصدَّرة ----------
 
 export function showLoader() {
   clearTimers();
-  loaderStart = Date.now();
+  const active = document.getElementById(LOADER_ID);
+  // نعيد ضبط وقت البداية فقط إذا لم يكن هناك محمّل ظاهر
+  if (!active || active.classList.contains('app-loader-hide')) {
+    loaderStart = Date.now();
+  }
   injectLoader(true);
   failsafeTimer = setTimeout(hideLoader, MAX_WAIT_MS);
 }
