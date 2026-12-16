@@ -1,9 +1,9 @@
-import { renderLayout } from './layout.js';
+import { renderLayout, hideLoader } from './layout.js';
 import { listCategories, getCategory } from './services/categories.js';
 import { getSettings } from './services/settings.js';
 import { listPublishedProducts } from './services/products.js';
 import { productsGridHtml, loadingHtml } from './components.js';
-import { getQueryParam, qs, escapeHtml } from './utils.js';
+import { getQueryParam, qs } from './utils.js';
 
 (async () => {
   const categoryId = getQueryParam('id');
@@ -17,6 +17,7 @@ import { getQueryParam, qs, escapeHtml } from './utils.js';
         <p class="empty-state-text">الفئة غير محددة</p>
       </div>
     `;
+    hideLoader();
     return;
   }
 
@@ -54,5 +55,7 @@ import { getQueryParam, qs, escapeHtml } from './utils.js';
         <p class="empty-state-text">تعذّر تحميل الفئة</p>
       </div>
     `;
+  } finally {
+    hideLoader();
   }
 })();
