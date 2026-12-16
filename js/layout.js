@@ -2,23 +2,49 @@ import { escapeHtml, qs } from './utils.js';
 import { renderWhatsAppFab } from './whatsapp.js';
 
 // =====================================================================
-//  شاشة التحميل المتحركة — النسخة المُصلحة
-//  - الزيارة الأولى: أنميشن كامل (رسم + تعبئة + نقطة) = 2.4s
-//  - التنقلات التالية: شعار ثابت مكتمل فوراً = 600ms (بلا أنميشن)
-//    السبب: الأنميشن السريع كان يُقطع عند التنقل ثم يعاد → "يرسم ثم يتوقف ثم يعيد"
+//  شاشة التحميل المتحركة
+//  - الزيارة الأولى: أنميشن كامل (2.4 ثانية)
+//  - التنقلات التالية: نسخة سريعة (1.1 ثانية)
+//  - يظهر الشعار فور الضغط على أي رابط داخلي
 // =====================================================================
 
 const LOADER_ID = 'app-loader';
 const LOADER_SEEN_KEY = 'loaderSeen';
+const MAX_WAIT_MS = 15000;
+
+// وصول آمن لـ sessionStorage
+const store = {
+  get(k) { try { return sessionStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { sessionStorage.setItem(k, v); } catch { /* تجاهل */ } }
+};
+
+// يسمح فقط بروابط http(s)
+const safeUrl = (u) => {
+  try {
+    const url = new URL(u, location.href);
+    return (url.protocol === 'https:' || url.protocol === 'http:') ? url.href : '';
+  } catch { return ''; }
+};
+
+const loaderMin = (fast) => (fast ? 1100 : 2400);
+
 let loaderStart = Date.now();
-const firstVisit = !sessionStorage.getItem(LOADER_SEEN_KEY);
-const loaderMin = (fast) => (fast ? 600 : 2400);
+let hideTimer = null;
+let failsafeTimer = null;
+let prevOverflow = '';
+
+function clearTimers() {
+  clearTimeout(hideTimer);
+  clearTimeout(failsafeTimer);
+  hideTimer = failsafeTimer = null;
+}
 
 function injectLoader(forceFast = false) {
-  const fast = forceFast || !firstVisit;
-  try { sessionStorage.setItem(LOADER_SEEN_KEY, '1'); } catch {}
+  const isFirst = !store.get(LOADER_SEEN_KEY);
+  const fast = forceFast || !isFirst;
+  store.set(LOADER_SEEN_KEY, '1');
 
-  if (document.getElementById(LOADER_ID)) return;
+  document.getElementById(LOADER_ID)?.remove();
 
   // ---------- الأنماط ----------
   if (!document.getElementById('app-loader-styles')) {
@@ -62,27 +88,21 @@ function injectLoader(forceFast = false) {
         transform-origin: center;
         opacity: 0;
       }
-      /* الوضع الكامل — الزيارة الأولى فقط (بدون fast) */
-      #${LOADER_ID}.go:not(.fast) #loader-shape {
+      #${LOADER_ID}.go #loader-shape {
         animation: loader-draw 1.8s cubic-bezier(.6,0,.3,1) .2s forwards,
                    loader-fillin .8s ease 1.6s forwards;
       }
-      #${LOADER_ID}.go:not(.fast) #loader-dot {
+      #${LOADER_ID}.go #loader-dot {
         animation: loader-drop .7s cubic-bezier(.3,1.6,.5,1) 1.9s forwards;
       }
-      /* الوضع السريع — شعار ثابت مكتمل فوراً (بلا أنميشن) */
-      #${LOADER_ID}.fast #loader-shape {
-        animation: none;
-        fill-opacity: 1;
-        stroke-dashoffset: 0;
+      #${LOADER_ID}.fast.go #loader-shape {
+        animation: loader-draw .6s ease 0s forwards,
+                   loader-fillin .3s ease .5s forwards;
       }
-      #${LOADER_ID}.fast #loader-dot {
-        animation: none;
-        opacity: 1;
+      #${LOADER_ID}.fast.go #loader-dot {
+        animation: loader-drop .35s cubic-bezier(.3,1.6,.5,1) .7s forwards;
       }
-      #${LOADER_ID}.fast #loader-text {
-        display: none;
-      }
+      #${LOADER_ID}.fast #loader-text { display: none; }
       @keyframes loader-draw { to { stroke-dashoffset: 0; } }
       @keyframes loader-fillin { to { fill-opacity: 1; } }
       @keyframes loader-drop {
@@ -99,9 +119,11 @@ function injectLoader(forceFast = false) {
       }
       @keyframes loader-text-in { to { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) {
-        #${LOADER_ID} #loader-shape,
-        #${LOADER_ID} #loader-dot {
-          animation: none !important;
+        #${LOADER_ID}.go #loader-shape,
+        #${LOADER_ID}.go #loader-dot,
+        #${LOADER_ID}.fast.go #loader-shape,
+        #${LOADER_ID}.fast.go #loader-dot {
+          animation: none;
           fill-opacity: 1;
           stroke-dashoffset: 0;
           opacity: 1;
@@ -132,6 +154,7 @@ function injectLoader(forceFast = false) {
 
   const insert = () => {
     document.body.insertBefore(loader, document.body.firstChild);
+    prevOverflow = document.documentElement.style.overflow;
     document.documentElement.style.overflow = 'hidden';
     requestAnimationFrame(() => {
       requestAnimationFrame(() => loader.classList.add('go'));
@@ -139,37 +162,48 @@ function injectLoader(forceFast = false) {
   };
 
   if (document.body) insert();
-  else document.addEventListener('DOMContentLoaded', insert);
+  else document.addEventListener('DOMContentLoaded', insert, { once: true });
 }
 
 // ---------- الدوال المُصدَّرة ----------
 
 export function showLoader() {
+  clearTimers();
   loaderStart = Date.now();
   injectLoader(true);
-  setTimeout(() => hideLoader(), 15000);
+  failsafeTimer = setTimeout(hideLoader, MAX_WAIT_MS);
 }
 
 export function hideLoader() {
+  clearTimeout(hideTimer);
+  clearTimeout(failsafeTimer);
+  failsafeTimer = null;
+
   const el0 = document.getElementById(LOADER_ID);
-  const fast = el0?.dataset.fast === '1';
+  if (!el0 || el0.classList.contains('app-loader-hide')) return;
+
+  const fast = el0.dataset.fast === '1';
   const wait = Math.max(0, loaderMin(fast) - (Date.now() - loaderStart));
-  setTimeout(() => {
+
+  hideTimer = setTimeout(() => {
+    hideTimer = null;
     const el = document.getElementById(LOADER_ID);
     if (!el) return;
     el.classList.add('app-loader-hide');
-    document.documentElement.style.overflow = '';
+    document.documentElement.style.overflow = prevOverflow;
     setTimeout(() => el.remove(), 500);
   }, wait);
 }
 
-// عند الضغط على أي رابط داخلي: يظهر الشعار فوراً (ثابت، بلا أنميشن)
+// عند الضغط على أي رابط داخلي: يظهر الشعار فوراً
 document.addEventListener('click', (e) => {
   if (e.defaultPrevented) return;
-  const a = e.target.closest('a[href]');
+  const a = e.target.closest?.('a[href]');
   if (!a || a.target === '_blank' || a.hasAttribute('download')) return;
-  if (e.metaKey || e.ctrlKey || e.shiftKey) return;
-  const u = new URL(a.href, location.href);
+  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+
+  let u;
+  try { u = new URL(a.href, location.href); } catch { return; }
   if (u.origin !== location.origin) return;
   if (u.pathname === location.pathname && u.search === location.search) return;
   showLoader();
@@ -178,17 +212,17 @@ document.addEventListener('click', (e) => {
 // عند الرجوع بزر Back من bfcache: إزالة الشعار العالق
 window.addEventListener('pageshow', (e) => {
   if (!e.persisted) return;
+  clearTimers();
   document.getElementById(LOADER_ID)?.remove();
-  document.documentElement.style.overflow = '';
+  document.documentElement.style.overflow = prevOverflow;
 });
 
 // تشغيل تلقائي عند تحميل أي صفحة متجر
 injectLoader();
-setTimeout(() => hideLoader(), 15000);
-
+failsafeTimer = setTimeout(hideLoader, MAX_WAIT_MS);
 
 // =====================================================================
-//  باقي دوال التخطيط
+//  دوال التخطيط
 // =====================================================================
 
 export function renderOfferBar(container, settings) {
@@ -217,8 +251,7 @@ export function renderHeader(container, categories, settings) {
     <header class="site-header">
       <div class="container header-inner">
         <a href="/" class="header-brand">
-          <img src="/images/logo.svg" alt="${escapeHtml(storeName)}"
-               class="header-logo" onerror="this.style.display='none'" />
+          <img src="/images/logo.svg" alt="${escapeHtml(storeName)}" class="header-logo" />
           <span class="header-brand-name">${escapeHtml(storeName)}</span>
         </a>
         <form class="header-search" id="header-search-form" role="search">
@@ -241,11 +274,14 @@ export function renderHeader(container, categories, settings) {
     </header>
   `;
 
+  const logo = container.querySelector('.header-logo');
+  logo?.addEventListener('error', () => { logo.style.display = 'none'; }, { once: true });
+
   const form = qs('#header-search-form', container);
   const input = qs('#header-search-input', container);
-  form.addEventListener('submit', (e) => {
+  form?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const q = input.value.trim();
+    const q = input?.value.trim();
     if (q) {
       showLoader();
       window.location.href = `/search.html?q=${encodeURIComponent(q)}`;
@@ -259,9 +295,10 @@ export function renderFooter(container, settings) {
   const year = new Date().getFullYear();
 
   const social = [];
-  if (settings?.facebook_url) {
+  const fb = safeUrl(settings?.facebook_url);
+  if (fb) {
     social.push(`
-      <a href="${escapeHtml(settings.facebook_url)}" target="_blank" rel="noopener"
+      <a href="${escapeHtml(fb)}" target="_blank" rel="noopener noreferrer"
          class="social-link" aria-label="Facebook" title="Facebook">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">
           <path d="M22 12a10 10 0 1 0-11.6 9.9v-7H7.9V12h2.5V9.8c0-2.5 1.5-3.9 3.8-3.9 1.1 0 2.2.2 2.2.2v2.4h-1.3c-1.2 0-1.6.8-1.6 1.6V12h2.8l-.4 2.9h-2.4v7A10 10 0 0 0 22 12Z"/>
@@ -269,9 +306,10 @@ export function renderFooter(container, settings) {
       </a>
     `);
   }
-  if (settings?.instagram_url) {
+  const ig = safeUrl(settings?.instagram_url);
+  if (ig) {
     social.push(`
-      <a href="${escapeHtml(settings.instagram_url)}" target="_blank" rel="noopener"
+      <a href="${escapeHtml(ig)}" target="_blank" rel="noopener noreferrer"
          class="social-link" aria-label="Instagram" title="Instagram">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
           <rect x="3" y="3" width="18" height="18" rx="5" ry="5"></rect>
@@ -304,7 +342,8 @@ export function renderWhatsAppFabInto(settings) {
   if (!html) return;
   const wrapper = document.createElement('div');
   wrapper.innerHTML = html;
-  document.body.appendChild(wrapper.firstElementChild);
+  const fab = wrapper.firstElementChild;
+  if (fab) document.body.appendChild(fab);
 }
 
 export function renderLayout({ categories, settings }) {
@@ -312,5 +351,5 @@ export function renderLayout({ categories, settings }) {
   renderHeader(document.getElementById('header-slot'), categories, settings);
   renderFooter(document.getElementById('footer-slot'), settings);
   renderWhatsAppFabInto(settings);
-  // hideLoader() لم يعد يُستدعى هنا — كل صفحة تستدعيه بعد عرض المحتوى
+  // hideLoader() لا يُستدعى هنا — كل صفحة تستدعيه بعد عرض المحتوى
 }
