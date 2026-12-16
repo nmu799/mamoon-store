@@ -2,21 +2,21 @@ import { escapeHtml, qs } from './utils.js';
 import { renderWhatsAppFab } from './whatsapp.js';
 
 // =====================================================================
-//  شاشة التحميل المتحركة — نسخة محسّنة
-//  - الزيارة الأولى: أنميشن كامل (2.4 ثانية)
-//  - التنقلات التالية: نسخة سريعة (1.1 ثانية)
-//  - يظهر الشعار فور الضغط على أي رابط (قبل بدء التحميل)
+//  شاشة التحميل المتحركة — النسخة المُصلحة
+//  - الزيارة الأولى: أنميشن كامل (رسم + تعبئة + نقطة) = 2.4s
+//  - التنقلات التالية: شعار ثابت مكتمل فوراً = 600ms (بلا أنميشن)
+//    السبب: الأنميشن السريع كان يُقطع عند التنقل ثم يعاد → "يرسم ثم يتوقف ثم يعيد"
 // =====================================================================
 
 const LOADER_ID = 'app-loader';
 const LOADER_SEEN_KEY = 'loaderSeen';
 let loaderStart = Date.now();
 const firstVisit = !sessionStorage.getItem(LOADER_SEEN_KEY);
-const loaderMin = (fast) => (fast ? 1100 : 2400);
+const loaderMin = (fast) => (fast ? 600 : 2400);
 
 function injectLoader(forceFast = false) {
   const fast = forceFast || !firstVisit;
-  sessionStorage.setItem(LOADER_SEEN_KEY, '1');
+  try { sessionStorage.setItem(LOADER_SEEN_KEY, '1'); } catch {}
 
   if (document.getElementById(LOADER_ID)) return;
 
@@ -62,21 +62,27 @@ function injectLoader(forceFast = false) {
         transform-origin: center;
         opacity: 0;
       }
-      #${LOADER_ID}.go #loader-shape {
+      /* الوضع الكامل — الزيارة الأولى فقط (بدون fast) */
+      #${LOADER_ID}.go:not(.fast) #loader-shape {
         animation: loader-draw 1.8s cubic-bezier(.6,0,.3,1) .2s forwards,
                    loader-fillin .8s ease 1.6s forwards;
       }
-      #${LOADER_ID}.go #loader-dot {
+      #${LOADER_ID}.go:not(.fast) #loader-dot {
         animation: loader-drop .7s cubic-bezier(.3,1.6,.5,1) 1.9s forwards;
       }
-      #${LOADER_ID}.fast.go #loader-shape {
-        animation: loader-draw .6s ease 0s forwards,
-                   loader-fillin .3s ease .5s forwards;
+      /* الوضع السريع — شعار ثابت مكتمل فوراً (بلا أنميشن) */
+      #${LOADER_ID}.fast #loader-shape {
+        animation: none;
+        fill-opacity: 1;
+        stroke-dashoffset: 0;
       }
-      #${LOADER_ID}.fast.go #loader-dot {
-        animation: loader-drop .35s cubic-bezier(.3,1.6,.5,1) .7s forwards;
+      #${LOADER_ID}.fast #loader-dot {
+        animation: none;
+        opacity: 1;
       }
-      #${LOADER_ID}.fast #loader-text { display: none; }
+      #${LOADER_ID}.fast #loader-text {
+        display: none;
+      }
       @keyframes loader-draw { to { stroke-dashoffset: 0; } }
       @keyframes loader-fillin { to { fill-opacity: 1; } }
       @keyframes loader-drop {
@@ -93,11 +99,9 @@ function injectLoader(forceFast = false) {
       }
       @keyframes loader-text-in { to { opacity: 1; } }
       @media (prefers-reduced-motion: reduce) {
-        #${LOADER_ID}.go #loader-shape,
-        #${LOADER_ID}.go #loader-dot,
-        #${LOADER_ID}.fast.go #loader-shape,
-        #${LOADER_ID}.fast.go #loader-dot {
-          animation: none;
+        #${LOADER_ID} #loader-shape,
+        #${LOADER_ID} #loader-dot {
+          animation: none !important;
           fill-opacity: 1;
           stroke-dashoffset: 0;
           opacity: 1;
@@ -159,7 +163,7 @@ export function hideLoader() {
   }, wait);
 }
 
-// عند الضغط على أي رابط داخلي: يظهر الشعار فوراً
+// عند الضغط على أي رابط داخلي: يظهر الشعار فوراً (ثابت، بلا أنميشن)
 document.addEventListener('click', (e) => {
   if (e.defaultPrevented) return;
   const a = e.target.closest('a[href]');
